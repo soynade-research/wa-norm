@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wa-norm"
+version = "0.2.0"
+description = "Unified West African orthography normalizer, ASR evaluation normalizer, Adlam & N'Ko script transliterators, and Broad-IPA G2P across Fula, Manding (Bambara, Dyula, Mandinka, Maninka, Diakhanke), Soninke, Wolof, and Serer."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Soynade Research"}
+]
+keywords = [
+    "west-africa", "nlp", "asr", "orthography", "normalization", "ipa",
+    "fula", "fulfulde", "pulaar", "adlam",
+    "manding", "bambara", "dyula", "mandinka", "maninka", "nko",
+    "soninke", "wolof", "serer"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Text Processing :: Linguistic",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5.0"]
+
+[project.scripts]
+wa-norm = "wa_norm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["wa_norm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
