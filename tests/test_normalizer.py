@@ -65,13 +65,27 @@ def test_keyboard_lookalikes_and_corpus_cleanup():
     raw_tuple = "('E jamaanu Almasiihu almudɓe eɓe cikkunoo.',)"
     assert unpack_tuple_wrapper(raw_tuple) == "E jamaanu Almasiihu almudɓe eɓe cikkunoo."
     assert normalize(raw_tuple) == "E jamaanu Almasiihu almudɓe eɓe cikkunoo."
-    # Broadcast bracket tags, glossary asterisks, guillemets, curly quotes, NBSP, NFD ñ
+    # Broadcast bracket tags, glossary asterisks, guillemets, curly quotes, NBSP, NFD ñ, dot leaders
     nfd_ny = "n\u0303ande"
-    raw = f"[Taskaram fillitaaɗo] «*Ruuhu Ceniiɗo»\u00a0— “{nfd_ny}” <noise>"
-    assert normalize(raw) == '"Ruuhu Ceniiɗo" - "ñande"'
+    raw = f"[Taskaram fillitaaɗo] «*Ruuhu Ceniiɗo»\u00a0— “{nfd_ny}”..... <noise>"
+    assert normalize(raw) == '"Ruuhu Ceniiɗo" - "ñande"...'
     # Empty string & preserve_newlines
     assert normalize("") == ""
     assert normalize("line 1  \n\n\n  line 2", NormConfig(preserve_newlines=True)) == "line 1\n\nline 2"
+
+
+def test_french_guarded_gui_gue_and_ngg_gemination():
+    # Fula non-standard French hard-g and ngg gemination
+    assert normalize("O jogui e banggue ngoo, guila e jonggo!") == "O jogi e bannge ngoo, gila e jonngo!"
+    assert normalize("Guila BANGGUE Nggo") == "Gila BANNGE Nngo"
+    # Authentic French / English / proper-noun loanwords MUST stay untouched
+    assert normalize("La langue guerre guide Guinée collègue pirogue mangue dialogue fatigue") == (
+        "La langue guerre guide Guinée collègue pirogue mangue dialogue fatigue"
+    )
+    assert normalize("O haali langue e guichet to Guinée.") == "O haali langue e guichet to Guinée."
+    # Can be toggled off via NormConfig
+    cfg_off = NormConfig(fix_french_gu=False, fix_ngg_gemination=False)
+    assert normalize("jogui banggue", cfg_off) == "jogui banggue"
 
 
 def test_asr_eval_normalizer_modes():

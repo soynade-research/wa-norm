@@ -15,7 +15,7 @@ Supported language families & ISO 639-3 aliases:
 
 from __future__ import annotations
 
-from . import fula, manding, serer, soninke, wolof
+from . import fula, itn as itn_module, manding, serer, soninke, wolof
 from .common import (
     FRENCH_CS_WORDS,
     ScriptName,
@@ -32,9 +32,10 @@ from .common import (
     unpack_tuple_wrapper,
 )
 from .fula import adlam_to_latin, latin_to_adlam
+from .itn import inverse_normalize_numbers, itn, normalize_numbers, tn
 from .manding import latin_to_nko, nko_to_latin
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 _FULA_CODES = frozenset(
     {"ful", "ff", "fuc", "fuf", "ffm", "fuv", "fub", "fue", "fuh", "fuq", "fula", "pulaar", "pular", "fulfulde"}
@@ -140,6 +141,7 @@ def transliterate(text: str, src_script: str, tgt_script: str, **kwargs: object)
 __all__ = [
     "__version__",
     "fula",
+    "itn_module",
     "manding",
     "soninke",
     "wolof",
@@ -148,6 +150,10 @@ __all__ = [
     "FRENCH_CS_WORDS",
     "normalize",
     "normalize_for_asr_eval",
+    "normalize_numbers",
+    "inverse_normalize_numbers",
+    "tn",
+    "itn",
     "to_ipa",
     "transliterate",
     "latin_to_adlam",

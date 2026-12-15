@@ -10,11 +10,13 @@ from . import (
     adlam_to_latin,
     detect_script,
     fula,
+    inverse_normalize_numbers,
     latin_to_adlam,
     latin_to_nko,
     nko_to_latin,
     normalize,
     normalize_for_asr_eval,
+    normalize_numbers,
     to_ipa,
 )
 
@@ -67,6 +69,15 @@ def main(argv: list[str] | None = None) -> int:
     p_audit = sub.add_parser("audit-fula", help="Audit lines for Fula orthography conventions & keyboard bias.")
     p_audit.add_argument("text", nargs="?", default=None)
 
+    p_tn = sub.add_parser("tn", help="Normalize Arabic digits into spoken words (Text Normalization).")
+    p_tn.add_argument("--lang", "-l", default="ful", help="Language code (currently Fula: ful, fuc, fuf, fub, ...)")
+    p_tn.add_argument("text", nargs="?", default=None)
+
+    p_itn = sub.add_parser("itn", help="Convert spoken number words back into digits (Inverse Text Normalization).")
+    p_itn.add_argument("--lang", "-l", default="ful", help="Language code (currently Fula: ful, fuc, fuf, fub, ...)")
+    p_itn.add_argument("--single-digits", action="store_true", help="Also convert standalone 0..9 number words.")
+    p_itn.add_argument("text", nargs="?", default=None)
+
     args = parser.parse_args(argv)
     lines = _read_lines(args.text)
 
@@ -96,6 +107,12 @@ def main(argv: list[str] | None = None) -> int:
             print(detect_script(line))
     elif args.cmd == "audit-fula":
         print(json.dumps(fula.inspect_corpus(lines).to_dict(), indent=2, ensure_ascii=False))
+    elif args.cmd == "tn":
+        for line in lines:
+            print(normalize_numbers(line, lang=args.lang))
+    elif args.cmd == "itn":
+        for line in lines:
+            print(inverse_normalize_numbers(line, lang=args.lang, convert_single_digits=args.single_digits))
 
     return 0
 

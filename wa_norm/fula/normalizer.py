@@ -27,6 +27,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
+from wa_norm.common import FRENCH_CS_WORDS
+
 PalatalNasal = Literal["ñ", "ɲ", "ny"]
 
 # Words where 'dh', 'bh', or 'ny+vowel' belong to French/English/Arabic/proper loanwords
@@ -85,6 +87,164 @@ _NY_EXCEPTIONS = frozenset(
         "nyala",
     }
 )
+
+# French, English, and proper-noun allowlist protecting authentic `gui`/`gue` tokens from
+# French-orthography Fula hard-g simplification (`gui/gue` -> `gi/ge`, e.g., `jogui` -> `jogi`).
+_FRENCH_GU_EXCEPTIONS = FRENCH_CS_WORDS | frozenset(
+    {
+        "aigu",
+        "aiguille",
+        "aiguilles",
+        "algue",
+        "algues",
+        "alléguer",
+        "ambigu",
+        "ambiguïté",
+        "bague",
+        "bagues",
+        "bilingue",
+        "bilingues",
+        "blague",
+        "blagues",
+        "catalogue",
+        "catalogues",
+        "colleague",
+        "colleagues",
+        "collègue",
+        "collègues",
+        "collegue",
+        "collegues",
+        "delegue",
+        "delegues",
+        "délégué",
+        "délégués",
+        "dengue",
+        "dialogue",
+        "dialoguer",
+        "dialogues",
+        "digue",
+        "digues",
+        "distingue",
+        "distingué",
+        "distinguer",
+        "drogue",
+        "drogué",
+        "drogues",
+        "exigu",
+        "fatigue",
+        "fatigué",
+        "fatiguée",
+        "fatiguer",
+        "fatigues",
+        "figue",
+        "figues",
+        "figure",
+        "figurer",
+        "guadeloupe",
+        "guatemala",
+        "guêpe",
+        "guerilla",
+        "guérilla",
+        "guérir",
+        "guérison",
+        "guérisseur",
+        "guerre",
+        "guerres",
+        "guerrier",
+        "guerriers",
+        "guerrilla",
+        "guess",
+        "guest",
+        "guests",
+        "guetter",
+        "gueule",
+        "guichet",
+        "guichets",
+        "guidage",
+        "guide",
+        "guidé",
+        "guidée",
+        "guider",
+        "guides",
+        "guild",
+        "guillaume",
+        "guillemet",
+        "guillemets",
+        "guillotine",
+        "guilt",
+        "guilty",
+        "guinea",
+        "guinee",
+        "guinée",
+        "guineen",
+        "guinéen",
+        "guineenne",
+        "guinéenne",
+        "guineennes",
+        "guinéennes",
+        "guineens",
+        "guinéens",
+        "guirlande",
+        "guise",
+        "guitar",
+        "guitare",
+        "guitares",
+        "guyane",
+        "harangue",
+        "haranguer",
+        "intrigue",
+        "intrigues",
+        "langue",
+        "langues",
+        "league",
+        "léguer",
+        "ligue",
+        "ligues",
+        "linguiste",
+        "linguistique",
+        "longue",
+        "longuement",
+        "longues",
+        "longueur",
+        "mangue",
+        "mangues",
+        "marguerite",
+        "merengue",
+        "meringue",
+        "morgue",
+        "morgues",
+        "mosque",
+        "multilingue",
+        "narguer",
+        "naviguer",
+        "orgueil",
+        "orgueilleux",
+        "pirogue",
+        "pirogues",
+        "plague",
+        "portugais",
+        "portugaise",
+        "portugaises",
+        "prodigue",
+        "prodiguer",
+        "rigueur",
+        "rigoureux",
+        "rogue",
+        "sanguin",
+        "sanguine",
+        "seringue",
+        "seringues",
+        "tongue",
+        "vague",
+        "vagues",
+        "vigueur",
+    }
+)
+
+_FRENCH_ACCENT_CHARS = frozenset("éèêçôîûàùœ")
+_DOT_LEADER_RE = re.compile(r"\.{4,}")
+_NGG_RE = re.compile(r"(?i)(n)gg(?=[aeiouɓɗƴ])")
+_GUI_GUE_RE = re.compile(r"(?i)(g)u(?=[ie])")
 
 _BRACKET_TAG_RE = re.compile(r"\[[^\]]{1,80}\]|<[^>]{1,60}>")
 _GLOSSARY_STAR_RE = re.compile(r"(?<!\w)\*(?=[A-Za-zɓɗƴŋñɲƁƊƳŊÑƝ])")
@@ -182,6 +342,8 @@ class NormConfig:
     convert_trailing_apostrophe_implosives: bool = False  # b'/d'/y' (off by default to protect FR d')
     convert_ny_digraph: bool = True  # ny(+vowel) -> canonical palatal nasal
     convert_french_gn: bool = False  # gn(+vowel) -> palatal nasal (off by default for FR CS safety)
+    fix_french_gu: bool = True  # French-guarded gui/gue -> gi/ge (e.g. jogui -> jogi, bannge)
+    fix_ngg_gemination: bool = True  # non-standard ngg+V -> canonical nng+V (e.g. banggue -> bannge)
     fix_keyboard_lookalikes: bool = True  # đ/Đ -> ɗ/Ɗ
     clean_corpus: bool = True  # unpack tuples, strip [tags]/<tags>, strip *glossary, unify quotes/spaces
     preserve_newlines: bool = False
@@ -255,7 +417,18 @@ def _replace_palatal_token(word: str, target: PalatalNasal, convert_ny: bool, co
     return word
 
 
-def _normalize_word(word: str, cfg: NormConfig) -> str:
+def _is_predominantly_french_utterance(words: list[str]) -> bool:
+    """Detect predominantly French code-switch utterances so Fula `gui/gue` rewrites are skipped."""
+    alpha_words = [w.lower() for w in words if len(w) >= 2 and any(ch.isalpha() for ch in w)]
+    if len(alpha_words) < 4:
+        return False
+    fr_hits = sum(
+        1 for w in alpha_words if w in _FRENCH_GU_EXCEPTIONS or any(c in _FRENCH_ACCENT_CHARS for c in w)
+    )
+    return fr_hits >= 3 and (fr_hits / len(alpha_words)) >= 0.45
+
+
+def _normalize_word(word: str, cfg: NormConfig, *, skip_french_gu: bool = False) -> str:
     low = word.lower()
 
     # 1. Apostrophe-hooked implosives ('b -> ɓ, 'd -> ɗ, 'y -> ƴ)
@@ -285,7 +458,29 @@ def _normalize_word(word: str, cfg: NormConfig) -> str:
         if "yh" in low:
             word = _replace_digraph_case_aware(word, "yh", "ƴ", "Ƴ")
 
-    # 3. Palatal nasal unification (ñ / ɲ / ny+vowel)
+    # 3. Non-standard prenasalized gemination `ngg+V -> nng+V` & French-guarded `gui/gue -> gi/ge`
+    #    Apply `ngg` first so e.g. `banggue` -> `banngue` -> `bannge`.
+    low = word.lower()
+    is_protected_fr = (
+        skip_french_gu
+        or low in _FRENCH_GU_EXCEPTIONS
+        or any(ch in _FRENCH_ACCENT_CHARS for ch in low)
+    )
+    if not is_protected_fr:
+        if cfg.fix_ngg_gemination and "ngg" in low:
+            def _sub_ngg(m: re.Match[str]) -> str:
+                tok = m.group(0)
+                if tok.isupper():
+                    return "NNG"
+                return "Nng" if tok[0].isupper() else "nng"
+
+            word = _NGG_RE.sub(_sub_ngg, word)
+            low = word.lower()
+
+        if cfg.fix_french_gu and ("gui" in low or "gue" in low):
+            word = _GUI_GUE_RE.sub(lambda m: m.group(1), word)
+
+    # 4. Palatal nasal unification (ñ / ɲ / ny+vowel)
     word = _replace_palatal_token(word, cfg.palatal_nasal, cfg.convert_ny_digraph, cfg.convert_french_gn)
     return word
 
@@ -311,6 +506,7 @@ def normalize(text: str, config: NormConfig | None = None, **kwargs: object) -> 
 
     if cfg.clean_corpus:
         s = s.translate(_QUOTE_MAP)
+        s = _DOT_LEADER_RE.sub("...", s)
         s = _BRACKET_TAG_RE.sub(" ", s)
         s = _GLOSSARY_STAR_RE.sub("", s)
 
@@ -319,8 +515,10 @@ def normalize(text: str, config: NormConfig | None = None, **kwargs: object) -> 
 
     # Apply word-level orthographic unification while keeping punctuation intact
     parts = _WORD_SPLIT_RE.split(s)
+    words = [parts[idx] for idx in range(1, len(parts), 2)]
+    skip_fr_gu = _is_predominantly_french_utterance(words)
     for idx in range(1, len(parts), 2):
-        parts[idx] = _normalize_word(parts[idx], cfg)
+        parts[idx] = _normalize_word(parts[idx], cfg, skip_french_gu=skip_fr_gu)
     s = "".join(parts)
 
     # Whitespace cleanup

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wa-norm"
-version = "0.2.0"
-description = "Unified West African orthography normalizer, ASR evaluation normalizer, Adlam & N'Ko script transliterators, and Broad-IPA G2P across Fula, Manding (Bambara, Dyula, Mandinka, Maninka, Diakhanke), Soninke, Wolof, and Serer."
+version = "0.3.0"
+description = "Unified West African orthography normalizer, ASR evaluation normalizer, spoken-word number TN/ITN, Adlam & N'Ko script transliterators, and Broad-IPA G2P across Fula, Manding (Bambara, Dyula, Mandinka, Maninka, Diakhanke), Soninke, Wolof, and Serer."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
